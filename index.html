@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>G0981: Forest Rescue — Emergency Strategy Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== MAIN MENU ==================== -->
+    <section id="main-menu" class="screen active" aria-label="Main Menu">
+      <canvas id="menu-bg-canvas"></canvas>
+      <div class="menu-vignette"></div>
+
+      <div class="menu-container">
+        <div class="menu-badge">EMERGENCY DISPATCH // UNIT G0981</div>
+        <h1 class="menu-title">FOREST RESCUE</h1>
+        <p class="menu-subtitle">Every Second Matters.</p>
+
+        <div class="menu-actions">
+          <button id="btn-play" class="btn btn-primary btn-lg">
+            <span class="btn-icon">▶</span> Play Game
+          </button>
+          <button id="btn-levels" class="btn btn-secondary">
+            <span class="btn-icon">🗺</span> Level Selection
+          </button>
+          <div class="menu-row">
+            <button id="btn-howto" class="btn btn-outline">How to Play</button>
+            <button id="btn-briefing" class="btn btn-outline">Mission Briefing</button>
+          </div>
+          <div class="menu-row">
+            <button id="btn-sound-menu" class="btn btn-outline">Sound: <span id="menu-sound-label">ON</span></button>
+            <button id="btn-credits" class="btn btn-outline">Credits</button>
+          </div>
+        </div>
+
+        <div class="menu-stats-bar" id="menu-stats-bar">
+          <span>Campaign Progress: <strong id="menu-progress">0 / 5</strong> Levels</span>
+          <span>Total High Score: <strong id="menu-total-score">0</strong></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODAL OVERLAYS (MENU) ==================== -->
+    <div id="menu-modal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="modal-title">Title</h2>
+          <button id="modal-close" class="btn-icon-only" aria-label="Close">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="game-screen" class="screen" aria-label="Game Interface">
+      <!-- TOP HUD PANEL -->
+      <header id="hud-top" class="hud-panel hud-top">
+        <div class="hud-top-left">
+          <span class="badge-level" id="hud-level-num">LVL 1</span>
+          <div class="mission-title-group">
+            <span class="mission-name" id="hud-mission-name">FIRST RESPONSE</span>
+            <span class="mission-diff" id="hud-difficulty">Easy / Tutorial</span>
+          </div>
+        </div>
+
+        <div class="hud-top-center">
+          <div class="timer-box" id="hud-timer-box">
+            <span class="timer-label">TIME REMAINING</span>
+            <span class="timer-value" id="hud-timer">NO LIMIT</span>
+          </div>
+          <div class="score-box">
+            <span class="score-label">SCORE</span>
+            <span class="score-value" id="hud-score">0</span>
+          </div>
+          <div class="wind-box" id="hud-wind-box" title="Current Wildfire Wind Direction">
+            <span class="wind-label">WIND</span>
+            <span class="wind-value" id="hud-wind">EAST →</span>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <button id="btn-hud-sound" class="btn btn-hud" title="Toggle Sound">🔊</button>
+          <button id="btn-hud-restart" class="btn btn-hud" title="Restart Level (R)">↻ Restart</button>
+          <button id="btn-hud-pause" class="btn btn-hud btn-hud-warn" title="Pause Game (ESC)">❚❚ Pause</button>
+        </div>
+      </header>
+
+      <!-- MIDDLE WORKSPACE: LEFT HUD + CANVAS + RIGHT HUD -->
+      <div class="game-workspace">
+        <!-- LEFT PANEL: RESCUE UNITS -->
+        <aside id="hud-left" class="hud-panel hud-side">
+          <div class="panel-heading">
+            <span>RESCUE TEAMS</span>
+            <span class="key-hint">Q: Switch</span>
+          </div>
+          <div id="hud-units-list" class="units-list"></div>
+
+          <div class="panel-section">
+            <div class="panel-subheading">SELECTED UNIT</div>
+            <div id="hud-selected-info" class="selected-info">
+              <div class="info-row"><span>Unit:</span><strong id="sel-unit-name">-</strong></div>
+              <div class="info-row"><span>Health:</span><strong id="sel-unit-health">100%</strong></div>
+              <div class="info-row"><span>Status:</span><strong id="sel-unit-status">Ready</strong></div>
+              <div class="info-row"><span>Carrying:</span><strong id="sel-unit-carry">0 / 2</strong></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="panel-subheading">QUICK ACTIONS</div>
+            <div class="action-buttons-col">
+              <button id="btn-action-rescue" class="btn btn-action">✋ Rescue Civilian [E]</button>
+              <button id="btn-action-water" class="btn btn-action btn-water">💧 Spray Water [Space]</button>
+            </div>
+          </div>
+        </aside>
+
+        <!-- CENTER CANVAS CONTAINER -->
+        <main class="canvas-stage">
+          <canvas id="game-canvas" width="1120" height="720"></canvas>
+
+          <!-- Tutorial / Alert Toast -->
+          <div id="tutorial-banner" class="tutorial-banner hidden">
+            <div class="tutorial-step-badge" id="tutorial-step-badge">TRAINING STEP 1</div>
+            <p id="tutorial-text"></p>
+          </div>
+
+          <!-- Route Blocked / Emergency Toast -->
+          <div id="alert-toast" class="alert-toast hidden">
+            <span id="alert-toast-icon">⚠</span>
+            <span id="alert-toast-text">Route Blocked!</span>
+          </div>
+
+          <!-- Civilian Inspection Tooltip -->
+          <div id="inspect-popup" class="inspect-popup hidden">
+            <div class="inspect-title" id="inspect-title">Civilian</div>
+            <div class="inspect-detail" id="inspect-detail"></div>
+          </div>
+        </main>
+
+        <!-- RIGHT PANEL: EVACUATION & FIRE DANGER -->
+        <aside id="hud-right" class="hud-panel hud-side">
+          <div class="panel-heading">
+            <span>MISSION STATUS</span>
+          </div>
+
+          <div class="stat-cards">
+            <div class="stat-card">
+              <span class="stat-label">CIVILIANS EVACUATED</span>
+              <span class="stat-big safe-blue" id="hud-evacuated">0 / 2</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">REMAINING</span>
+              <span class="stat-big" id="hud-remaining">2</span>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="panel-subheading">EVACUATION PROGRESS</div>
+            <div class="progress-track">
+              <div id="hud-evac-bar" class="progress-fill safe-fill" style="width: 0%"></div>
+            </div>
+            <div class="progress-meta" id="hud-evac-percent">0% Complete</div>
+          </div>
+
+          <div class="panel-section">
+            <div class="panel-subheading">FIRE DANGER LEVEL</div>
+            <div id="hud-danger-badge" class="danger-badge danger-green">
+              <span class="danger-dot"></span>
+              <span id="hud-danger-text">SAFE</span>
+            </div>
+            <div class="danger-meter-track">
+              <div id="hud-danger-bar" class="danger-meter-fill" style="width: 10%"></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <div class="panel-subheading">LEGEND</div>
+            <ul class="legend-list">
+              <li><span class="swatch swatch-blue"></span> Evacuation Zone</li>
+              <li><span class="swatch swatch-yellow"></span> Stranded Civilian</li>
+              <li><span class="swatch swatch-orange"></span> Active Wildfire</li>
+              <li><span class="swatch swatch-smoke"></span> Smoke Hazard</li>
+              <li><span class="swatch swatch-water"></span> Water Supply</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <!-- BOTTOM HUD PANEL -->
+      <footer id="hud-bottom" class="hud-panel hud-bottom">
+        <div class="bottom-water" id="hud-water-group">
+          <span class="bottom-label">WATER SUPPLY</span>
+          <div class="water-track">
+            <div id="hud-water-bar" class="water-fill" style="width: 100%"></div>
+          </div>
+          <span class="water-text" id="hud-water-text">N/A</span>
+        </div>
+
+        <div class="bottom-objective">
+          <span class="bottom-label">OBJECTIVE:</span>
+          <span id="hud-objective" class="objective-text">Locate and rescue stranded civilians.</span>
+        </div>
+
+        <div class="bottom-warning" id="hud-warning-box">
+          <span class="warning-pill ok" id="hud-warning-pill">SYSTEM NOMINAL</span>
+        </div>
+
+        <div class="bottom-controls">
+          <span><b>WASD/Arrows</b> Move</span>
+          <span><b>Click</b> Path</span>
+          <span><b>E</b> Rescue</span>
+          <span><b>Space</b> Water</span>
+          <span><b>Q</b> Switch</span>
+          <span><b>R</b> Restart</span>
+          <span><b>ESC</b> Pause</span>
+        </div>
+      </footer>
+
+      <!-- ==================== IN-GAME OVERLAYS ==================== -->
+      <!-- PAUSE OVERLAY -->
+      <div id="overlay-pause" class="game-overlay hidden">
+        <div class="overlay-card">
+          <div class="overlay-tag">OPERATION PAUSED</div>
+          <h2>MISSION PAUSED</h2>
+          <p>Wildfire progression, timers, and rescue teams are on hold.</p>
+          <div class="overlay-buttons">
+            <button id="btn-resume" class="btn btn-primary">▶ Resume</button>
+            <button id="btn-pause-restart" class="btn btn-secondary">↻ Restart Level</button>
+            <button id="btn-pause-menu" class="btn btn-outline">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WIN OVERLAY -->
+      <div id="overlay-win" class="game-overlay hidden">
+        <div class="overlay-card overlay-win">
+          <div class="overlay-tag safe-tag" id="win-tag">EMERGENCY OPERATION COMPLETE</div>
+          <h2 id="win-title">MISSION COMPLETED</h2>
+          <p id="win-subtitle" class="overlay-subtitle"></p>
+
+          <div class="result-grid">
+            <div class="result-item">
+              <span>Civilians Evacuated</span>
+              <strong id="win-civilians">0 / 0</strong>
+            </div>
+            <div class="result-item">
+              <span>Time Remaining</span>
+              <strong id="win-time">00:00</strong>
+            </div>
+            <div class="result-item">
+              <span>Rescue Efficiency</span>
+              <strong id="win-efficiency">100%</strong>
+            </div>
+            <div class="result-item">
+              <span>Performance Rating</span>
+              <strong id="win-rating" class="rating-badge">S</strong>
+            </div>
+          </div>
+
+          <div id="win-breakdown" class="score-breakdown"></div>
+
+          <div class="final-score-row">
+            <span>FINAL SCORE</span>
+            <strong id="win-score">0</strong>
+          </div>
+
+          <div class="overlay-buttons">
+            <button id="btn-next-level" class="btn btn-primary">Next Level ▶</button>
+            <button id="btn-win-replay" class="btn btn-secondary">↻ Replay</button>
+            <button id="btn-win-menu" class="btn btn-outline">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- LOSE OVERLAY -->
+      <div id="overlay-lose" class="game-overlay hidden">
+        <div class="overlay-card overlay-lose">
+          <div class="overlay-tag danger-tag">CRITICAL ALERT</div>
+          <h2>MISSION FAILED</h2>
+          <p class="overlay-subtitle">Emergency operation unsuccessful.</p>
+          <p id="lose-reason" class="lose-reason"></p>
+
+          <div class="overlay-buttons">
+            <button id="btn-lose-restart" class="btn btn-primary">↻ Restart Level</button>
+            <button id="btn-lose-menu" class="btn btn-outline">Main Menu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Scripts (Classic ordered load so file:// and http:// both work seamlessly) -->
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/levels.js"></script>
+  <script defer src="js/navigation.js"></script>
+  <script defer src="js/fire.js"></script>
+  <script defer src="js/waterSystem.js"></script>
+  <script defer src="js/obstacles.js"></script>
+  <script defer src="js/civilians.js"></script>
+  <script defer src="js/evacuation.js"></script>
+  <script defer src="js/rescueUnits.js"></script>
+  <script defer src="js/player.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
